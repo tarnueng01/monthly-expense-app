@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>รายจ่ายรายเดือน</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      margin: 0;
+      background-color: #f9f9f9;
+    }
+    .container {
+      max-width: 600px;
+      margin: auto;
+      padding: 1.5rem;
+      background: white;
+      min-height: 100vh;
+      padding-bottom: 80px;
+    }
+    h2 {
+      text-align: center;
+      margin-top: 0;
+    }
+    form label, form input, form select {
+      display: block;
+      width: 100%;
+      margin: 0.5rem 0;
+      padding: 0.5rem;
+      font-size: 1rem;
+    }
+    form button {
+      width: 100%;
+      padding: 0.75rem;
+      background-color: #4caf50;
+      color: white;
+      font-size: 1rem;
+      border: none;
+      border-radius: 6px;
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+    }
+    li {
+      background: #fff3cd;
+      border-left: 4px solid #ffc107;
+      padding: 1rem;
+      margin-bottom: 1rem;
+      border-radius: 6px;
+    }
+    .date {
+      font-size: 0.9rem;
+      color: #888;
+    }
+    .total {
+      text-align: center;
+      font-weight: bold;
+      font-size: 1.1rem;
+      margin: 1rem 0;
+    }
+    canvas {
+      margin: 1rem 0;
+    }
+    .tabs {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      display: flex;
+      justify-content: space-around;
+      background: #ffffff;
+      border-top: 1px solid #ccc;
+    }
+    .tab {
+      flex: 1;
+      text-align: center;
+      padding: 0.75rem 0;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .tab.active {
+      background-color: #e0f7fa;
+      font-weight: bold;
+    }
+    .tab span {
+      display: block;
+      font-size: 1.2rem;
+    }
+    .section {
+      display: none;
+    }
+    .section.active {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- หน้า: ป้อนข้อมูล -->
+    <div id="form-section" class="section active">
+      <h2>📝 บันทึกรายจ่าย</h2>
+      <form id="expense-form">
+        <label>ประเภทค่าใช้จ่าย:</label>
+        <select id="type">
+          <option>ค่าโทรศัพท์ 0910035700</option>
+          <option>ค่าโทรศัพท์ 0647262666</option>
+          <option>ค่า Umay+</option>
+          <option>ค่า UOB Cash Plus</option>
+          <option>ค่าบัตรเครดิต กสิกร</option>
+          <option>ค่าบัตรเครดิต First Choice</option>
+          <option>ค่าบัตรเครดิต The 1</option>
+          <option>ค่าบัตรเครดิต Card X</option>
+          <option>ค่าออมสิน</option>
+          <option>ค่า Shopee Pay</option>
+          <option>ค่า Shopee Pay Later</option>
+          <option>ค่า Truemoney</option>
+          <option>ค่า Truemoney Pay Next Extra</option>
+          <option>ค่าผ่อนมอเตอร์ไซค์</option>
+          <option>ค่าผ่อนรถยนต์</option>
+        </select>
+        <label>จำนวนเงิน:</label>
+        <input type="number" id="amount" required />
+        <label>วันที่ครบกำหนด:</label>
+        <input type="date" id="dueDate" required />
+        <button type="submit">บันทึก</button>
+      </form>
+    </div>
+
+    <!-- หน้า: แจ้งเตือน -->
+    <div id="notify-section" class="section">
+      <h2>⏰ แจ้งเตือนใน 7 วัน</h2>
+      <ul id="alert-list"><li>กำลังโหลด...</li></ul>
+    </div>
+
+    <!-- หน้า: Dashboard -->
+    <div id="dashboard-section" class="section">
+      <h2>📊 Dashboard</h2>
+      <div id="total-debt" class="total">กำลังโหลด...</div>
+      <canvas id="barChart"></canvas>
+      <canvas id="pieChart"></canvas>
+    </div>
+  </div>
+
+  <!-- เมนู Tab ล่าง -->
+  <div class="tabs">
+    <div class="tab active" data-tab="form-section">
+      <span>📝</span>บันทึก
+    </div>
+    <div class="tab" data-tab="notify-section">
+      <span>⏰</span>แจ้งเตือน
+    </div>
+    <div class="tab" data-tab="dashboard-section">
+      <span>📊</span>สรุป
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+  <script>
+    const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwaenERIE7oVlyz-xlKovX8VXmVrPbdWIgl7NIL1f5C2KtXggljTKEEu84ZmSHFaf7RGw/exec'; // 👈 เปลี่ยนตรงนี้
+
+    // Tab toggle
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById(tab.dataset.tab).classList.add('active');
+        if (tab.dataset.tab === 'notify-section') loadAlerts();
+        if (tab.dataset.tab === 'dashboard-section') loadDashboard();
+      });
+    });
+
+    // บันทึกข้อมูล
+    document.getElementById('expense-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const type = document.getElementById('type').value;
+      const amount = document.getElementById('amount').value;
+      const dueDate = document.getElementById('dueDate').value;
+      try {
+        await axios.post(SHEET_URL, { type, amount, dueDate });
+        alert('บันทึกเรียบร้อย');
+        e.target.reset();
+      } catch (err) {
+        alert('บันทึกล้มเหลว');
+      }
+    });
+
+    // โหลดแจ้งเตือน
+    async function loadAlerts() {
+      const res = await fetch(SHEET_URL);
+      const data = await res.json();
+      const today = new Date();
+      const next7 = new Date();
+      next7.setDate(today.getDate() + 7);
+      const list = document.getElementById('alert-list');
+      list.innerHTML = '';
+      const filtered = data.filter(i => {
+        const d = new Date(i.duedate || i.dueDate);
+        return d >= today && d <= next7;
+      });
+      if (filtered.length === 0) {
+        list.innerHTML = '<li>ไม่มีรายการที่กำหนดชำระใน 7 วัน</li>';
+      } else {
+        filtered.forEach(i => {
+          const due = new Date(i.duedate || i.dueDate);
+          const li = document.createElement('li');
+          li.innerHTML = `<strong>${i.type}</strong><br/><span class='date'>ครบกำหนด: ${due.toLocaleDateString('th-TH')}</span>`;
+          list.appendChild(li);
+        });
+      }
+    }
+
+    // โหลด Dashboard
+    async function loadDashboard() {
+      const res = await fetch(SHEET_URL);
+      const data = await res.json();
+      const totalEl = document.getElementById('total-debt');
+      let total = 0;
+      const sums = {};
+      data.forEach(i => {
+        const amount = Number(i.amount);
+        total += amount;
+        sums[i.type] = (sums[i.type] || 0) + amount;
+      });
+      totalEl.innerText = `ยอดหนี้รวมทั้งหมด: ${total.toLocaleString()} บาท`;
+      const labels = Object.keys(sums);
+      const values = Object.values(sums);
+      new Chart(document.getElementById('barChart'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: 'ยอดรายจ่าย',
+            data: values,
+            backgroundColor: 'rgba(54, 162, 235, 0.6)'
+          }]
+        }
+      });
+      new Chart(document.getElementById('pieChart'), {
+        type: 'pie',
+        data: {
+          labels,
+          datasets: [{
+            data: values,
+            backgroundColor: labels.map(() => `hsl(${Math.random()*360}, 60%, 70%)`)
+          }]
+        }
+      });
+    }
+  </script>
+</body>
+</html>
